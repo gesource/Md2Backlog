@@ -278,9 +278,11 @@ class BacklogParser {
     }
 
     companion object {
-        private val HEADING_REGEX = Regex("^\\*{1,6} .+")
-        private val HR_REGEX = Regex("^-{4,}$")
+        // ブロック検出の正規表現は BacklogBlockMarkers に集約（renderer/detector と共有）。
+        private val HEADING_REGEX = BacklogBlockMarkers.HEADING_REGEX
+        private val HR_REGEX = BacklogBlockMarkers.HR_REGEX
+        private val CODE_BLOCK_START_REGEX = BacklogBlockMarkers.CODE_BLOCK_START_REGEX
+        // コードブロックの言語抽出用（キャプチャグループ付き）。検出ではなく抽出専用。
         private val CODE_LANG_REGEX = Regex("\\{code(?::([^}]*))?\\}")
-        private val CODE_BLOCK_START_REGEX = Regex("^\\{code(?::[^}]*)?\\}$")
     }
 }

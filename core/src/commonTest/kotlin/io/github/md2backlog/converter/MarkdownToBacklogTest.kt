@@ -352,4 +352,48 @@ class MarkdownToBacklogTest {
         """.trimIndent()
         assertEquals(expected, convert(md).trim())
     }
+
+    // -------------------------------------------------------------------------
+    // インライン記法のエスケープ（記法化を防ぐため1文字ずつ \ を付与）
+    //
+    // 注: BacklogRenderer の行頭ブロックマーカー誤認防止（`\` 前置）は、Markdown
+    // 入力からは「行頭が裸の * / - で始まる段落 Text」を生成できない（`* ` は
+    // 箇条書きになり、`\*` は MarkdownParser がバックスラッシュを保持する）ため、
+    // RendererEscapeTest で AST を直接構築して検証している。
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `literal double quotes are escaped per character`() {
+        // '' を素出力すると Backlog で太字に化けるため \\'\\'（\ 2つ）にエスケープする
+        assertEquals("use \\\\'\\\\'quotes\\\\'\\\\' here", convert("use ''quotes'' here").trim())
+    }
+
+    @Test
+    fun `bold-like text split across nodes is escaped`() {
+        // パーサーが '' を分割しても、隣接 Text 結合により正しくエスケープされる
+        assertEquals("これは \\\\'\\\\'太字風\\\\'\\\\' のテキスト", convert("これは ''太字風'' のテキスト").trim())
+    }
+
+    @Test
+    fun `literal strikethrough markers are escaped`() {
+        assertEquals("\\\\%\\\\%Not Striked\\\\%\\\\%", convert("%%Not Striked%%").trim())
+    }
+
+    @Test
+    fun `literal inline code markers are escaped`() {
+        assertEquals("\\\\{code\\\\}foo\\\\{/code\\\\}", convert("{code}foo{/code}").trim())
+    }
+
+    @Test
+    fun `pipe in plain paragraph is not escaped`() {
+        // `|` が特殊なのは表セル内だけ。段落では素のまま出す
+        assertEquals("| これは表ではない", convert("| これは表ではない").trim())
+    }
+
+    @Test
+    fun `pipe in table cell is escaped with double backslash`() {
+        // 表セル内の | は Backlog で \\| とするとセル分割されずリテラル表示になる
+        val md = "| a | b |\n|---|---|\n| x\\|y | z |"
+        assertEquals("| a | b |\n| x\\\\|y | z |", convert(md).trim())
+    }
 }

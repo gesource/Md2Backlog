@@ -185,4 +185,72 @@ class BacklogToMarkdownTest {
         val md = BacklogToMarkdownConverter.convert(backlog)
         assertEquals(original.trim(), md.trim())
     }
+
+    // -------------------------------------------------------------------------
+    // エスケープ: Markdown 特殊文字の出力エスケープ
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `literal asterisk is escaped in markdown output`() {
+        assertEquals("2 \\* 3 = 6", convert("2 * 3 = 6").trim())
+    }
+
+    @Test
+    fun `literal underscore is escaped`() {
+        assertEquals("a\\_b\\_c", convert("a_b_c").trim())
+    }
+
+    @Test
+    fun `literal backslash is escaped`() {
+        assertEquals("C:\\\\temp", convert("C:\\temp").trim())
+    }
+
+    @Test
+    fun `literal brackets are escaped`() {
+        assertEquals("see \\[bracket\\]", convert("see [bracket]").trim())
+    }
+
+    @Test
+    fun `leading hash is escaped to avoid heading`() {
+        assertEquals("\\# not a heading", convert("# not a heading").trim())
+    }
+
+    @Test
+    fun `mid line pipe is not escaped outside table`() {
+        assertEquals("a | b", convert("a | b").trim())
+    }
+
+    // -------------------------------------------------------------------------
+    // エスケープ除外: コード領域は verbatim
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `code block content is not escaped`() {
+        val md = convert("{code}\n2 * 3 = 6\n{/code}").trim()
+        assertEquals("```\n2 * 3 = 6\n```", md)
+    }
+
+    @Test
+    fun `inline code content is not escaped`() {
+        assertEquals("`a * b`", convert("{code}a * b{/code}").trim())
+    }
+
+    @Test
+    fun `backslash before inline markup is not consumed as escape`() {
+        // 実 Backlog と同じく、\ はリテラル文字（\\ に出力）として保持され、'' は太字になる
+        assertEquals("\\\\**bold**", convert("\\''bold''").trim())
+    }
+
+    @Test
+    fun `list item content starting with block marker is escaped`() {
+        // Backlog の `- # foo` は「箇条書き＋リテラル # foo」。Markdown は `- # foo` を
+        // リスト内見出しと解釈するため、行頭 # をエスケープしないと往復で # が失われる
+        assertEquals("- \\# foo", convert("- # foo").trim())
+    }
+
+    @Test
+    fun `setext underline line is escaped`() {
+        // 段落の2行目が `===` のみだと Markdown が setext H1 と解釈するためエスケープする
+        assertEquals("Title\n\\===", convert("Title\n===").trim())
+    }
 }

@@ -2,14 +2,14 @@
 
 Markdown ↔ [Backlog 記法](https://backlog.com/ja/blog/how-to-write-in-backlog-wiki-markup/) の相互変換ツール。
 
-Kotlin Multiplatform で実装されており、正規表現ではなく AST (抽象構文木) を使って変換するため、ネスト・複合要素も正確に処理します。
+Kotlin Multiplatform で実装されており、正規表現ではなく AST (抽象構文木) を使って変換します。
 
 ## 対応プラットフォーム
 
 | プラットフォーム | 形態 |
 |----------------|------|
 | macOS / Windows | デスクトップアプリ（Compose Multiplatform GUI） |
-| macOS (ARM64 / x64) | ネイティブ CLI バイナリ |
+| macOS (ARM64) | ネイティブ CLI バイナリ |
 | Windows (x64) | ネイティブ CLI バイナリ |
 | Node.js | JS モジュール（CLI として動作） |
 | Web ブラウザ | JS ライブラリ（`Md2Backlog` グローバル API） |
@@ -24,7 +24,7 @@ Kotlin Multiplatform で実装されており、正規表現ではなく AST (�
 | 斜体 | `*text*` | `'''text'''` |
 | 太字＋斜体 | `***text***` | `'''''text'''''` |
 | 打消し線 | `~~text~~` | `%%text%%` |
-| インラインコード | `` `code` `` | `` `code` `` |
+| インラインコード | `` `code` `` | `{code}code{/code}` |
 | コードブロック | ` ```lang ` | `{code:lang}` / `{/code}` |
 | リンク | `[text](url)` | `[[text:url]]` |
 | 画像 | `![alt](src)` | `[[alt:src]]` |
@@ -36,18 +36,30 @@ Kotlin Multiplatform で実装されており、正規表現ではなく AST (�
 | 水平線 | `---` | `----` |
 | テーブル | GFM 形式 | パイプ区切り（セパレーター行なし） |
 
+次の要素は Markdown → Backlog のみ対応しています。Backlog → Markdown では以下のようになります。
+
+| Backlog の記述 | 変換後の挙動 |
+|----------------|-------------|
+| ネストしたリスト（`-- item` / `++ item`） | リストとして解釈されず、`-- item` などの文字列のまま段落として出力される |
+| 太字＋斜体（`'''''text'''''`） | 正しく解釈されず、`*''text*''` のように崩れる |
+| 画像（`[[alt:src]]`） | リンクと区別できないため、リンク `[alt](src)` になる |
+
 ## Backlog 記法の制約
 
-Markdown では可能だが Backlog 記法では表現できない要素があります。変換時に以下の挙動になります。
+Backlog 記法で表現できない要素や、本ツールが対応していない要素があります。Markdown → Backlog の変換時に以下の挙動になります。
 
 | Markdown の記述 | 変換後の挙動 |
 |----------------|-------------|
 | リストアイテム内のコードブロック | コードブロックがリストの外に出力される。番号付きリストの場合、リストが分断されて番号がリセットされる |
-| タスクリスト（`- [x]` / `- [ ]`） | `[x]` / `[ ]` がプレーンテキストとして出力される |
-| ネストされた引用（`>>`） | Backlog の引用は1段のみ。多段は1段に統合される |
+| タスクリスト（`- [x]` / `- [ ]`） | `[x]` / `[ ]` は削除され、通常のリストアイテムになる（完了状態は失われる） |
+| ネストされた引用（`>>`） | `{quote}` の中に `{quote}` が入れ子で出力される |
+| 段落内の改行（行末の空白2つや `\` のない改行） | 改行が削除され、前後の行が空白なしで連結される |
+| `java` / `cs`（`csharp`・`c#`）以外のコードブロックの言語 | 言語指定が失われ、`{code}` になる |
 | リンク・画像のタイトル属性（`[text](url "title")`） | タイトル属性は変換時に失われる |
-| 番号付きリストの開始番号（`3. item` など） | Backlog は開始番号を指定できないため、常に `1.` から始まる |
-| HTML タグ（`<details>` など） | 変換時に消える |
+| 番号付きリストの開始番号（`3. item` など） | Backlog は開始番号を指定できないため、常に 1 から始まる |
+| 水平線（`---`） | 削除される |
+| HTML ブロック（`<details>` など） | 中身のテキストも含めて削除される |
+| 文中の HTML タグ（`<b>` など） | タグがそのまま文字列として出力される |
 
 ## 特殊文字のエスケープ
 
@@ -55,7 +67,9 @@ Markdown では可能だが Backlog 記法では表現できない要素があ�
 
 ### Backlog → Markdown 出力
 
-Markdown（CommonMark）の `\` エスケープは機能するため、リテラル文字は正しくエスケープされます。例えば Backlog のテキスト `2 * 3` は Markdown では `2 \* 3` として出力され、強調記号に誤認されません。コードブロック・インラインコードの中身と URL はエスケープ対象外です。
+Markdown（CommonMark）の `\` エスケープは機能するため、リテラル文字は正しくエスケープされます。例えば Backlog のテキスト `2 * 3` は Markdown では `2 \* 3` として出力され、強調記号に誤認されません。コードブロック・インラインコードの中身と、リンク記法（`[[text:url]]`）の URL はエスケープ対象外です。
+
+> **注意**: 本文に直接書かれた URL は通常のテキストとして扱われるため、`_` などがエスケープされます（`https://example.com/foo_bar` → `https://example.com/foo\_bar`）。リンク先が変わる場合があるため、リンク記法で書いてください。
 
 ### Markdown → Backlog 出力
 
@@ -68,7 +82,9 @@ Backlog では特殊文字の前に**バックスラッシュ2つ（`\\`）**を
 | 段落中の `\|`（表ではない） | `\|` は表セル区切りのときだけ意味を持つため**エスケープしない** | `| メモ` → `| メモ` |
 | 表セル内のパイプ | `\\|` にエスケープ（Backlog の表でセル区切りと誤認されずリテラル表示）| `| x\|y |` → `| x\\|y |` |
 
-`\\X` は Backlog 上で `X`（記号のみ）として表示されるため、バックスラッシュは見えません。コードブロック・インラインコードの中身と URL はエスケープ対象外です。
+`\\X` は Backlog 上で `X`（記号のみ）として表示されるため、バックスラッシュは見えません。コードブロック・インラインコードの中身とリンクの URL はエスケープ対象外です。ただし表セル内では、インラインコードや URL に含まれる `|` も `\\|` になります。
+
+> **注意**: 入力の Markdown にある `\` エスケープは解除されません（`\*text\*` はそのまま `\*text\*` と出力されます）。このため、Backlog → Markdown → Backlog と往復変換すると、エスケープ用の `\` が残ります。
 
 ## インストール・使い方
 
@@ -88,9 +104,9 @@ Compose Multiplatform 製の GUI アプリです。JDK 17 以上が必要です�
 | テキストを貼り付け | [貼り付け] ボタン | Cmd+V（Mac）/ Ctrl+V（Win） |
 | 変換を実行 | [変換実行] ボタン | Cmd+Enter（Mac）/ Ctrl+Enter（Win） |
 | 結果をコピー | [コピー] ボタン | Cmd+Shift+C（Mac）/ Ctrl+Shift+C（Win） |
-| 変換方向を切替 | [MD→BL ▼] ドロップダウン | — |
+| 変換方向を切替 | [MD → BL] ドロップダウン | — |
 
-変換方向はデフォルト MD→BL。入力を変更すると「変換実行」ボタンがオレンジ色になり、未変換状態を示します。
+変換方向はデフォルト MD → BL。入力を変更するか、変換後に変換方向を切り替えると「変換実行」ボタンがオレンジ色になり、未変換状態を示します。
 
 #### 配布用 macOS パッケージのビルド
 
@@ -133,11 +149,12 @@ iconutil -c icns AppIcon.iconset -o AppIcon.icns
 
 `rsvg-convert` は `brew install librsvg` で導入できます。
 
-### macOS / Linux ネイティブ CLI
+### macOS ネイティブ CLI
 
 ```bash
 # ビルド (macOS ARM64)
-./gradlew :cli:linkReleaseExecutableMacosArm64
+# リンク後、拡張子 .kexe なしの md2backlog を生成する
+./gradlew :cli:renameReleaseExecutableMacosArm64
 
 # 使用
 ./cli/build/bin/macosArm64/releaseExecutable/md2backlog --to-backlog input.md
@@ -179,7 +196,7 @@ echo "# Hello" | node md2backlog-js-app.js --to-backlog
 ```
 
 生成されたファイルは `js-app/build/kotlin-webpack/js/productionExecutable/js-app.js` に出力されます。
-これを HTML に読み込むと `Md2Backlog` グローバルオブジェクトが利用できます。
+これを HTML に読み込むと、`Md2Backlog` グローバルオブジェクトが利用できます。
 
 ```html
 <script src="js-app.js"></script>
@@ -194,7 +211,7 @@ echo "# Hello" | node md2backlog-js-app.js --to-backlog
 
 ### Chrome 拡張
 
-`js-app.js` を Chrome 拡張の content script として登録します。
+`js-app.js` を Chrome 拡張の content script として登録します。ショートカットキーは content script では受け取れないため、`background.js` で受け取って転送します。
 
 ```jsonc
 // manifest.json
@@ -202,15 +219,24 @@ echo "# Hello" | node md2backlog-js-app.js --to-backlog
   "manifest_version": 3,
   "name": "Md2Backlog",
   "version": "1.0",
+  "background": { "service_worker": "background.js" },
   "content_scripts": [{
     "matches": ["<all_urls>"],
     "js": ["js-app.js"]
   }],
+  "permissions": ["clipboardWrite"],
   "commands": {
     "convert-to-backlog":  { "suggested_key": { "default": "Ctrl+Shift+B" }, "description": "Convert selection to Backlog" },
     "convert-to-markdown": { "suggested_key": { "default": "Ctrl+Shift+M" }, "description": "Convert selection to Markdown" }
   }
 }
+```
+
+```js
+// background.js
+chrome.commands.onCommand.addListener((command, tab) => {
+  chrome.tabs.sendMessage(tab.id, { command });
+});
 ```
 
 ページ上でテキストを選択して `Ctrl+Shift+B` / `Ctrl+Shift+M` で変換 → クリップボードにコピーされます。
@@ -220,13 +246,16 @@ echo "# Hello" | node md2backlog-js-app.js --to-backlog
 | ツール | バージョン |
 |--------|-----------|
 | JDK | 17 以上 |
-| Gradle | 8.13（`gradlew` で自動取得） |
+| Gradle | 9.3.0（`gradlew` で自動取得） |
 | Kotlin | 2.1.20 |
 | XCode Command Line Tools | macOS ネイティブビルドに必要 |
 
 ## 開発・テスト
 
 ```bash
+# コアライブラリのテスト（JVM。OS を問わず実行可能）
+./gradlew :core:jvmTest
+
 # コアライブラリのテスト（macOS ARM64 + JS）
 ./gradlew :core:macosArm64Test :core:jsTest
 
@@ -267,8 +296,8 @@ echo "# Hello" | node md2backlog-js-app.js --to-backlog
 
 | モジュール | 役割 | ターゲット |
 |-----------|------|----------|
-| `:core` | AST・パーサー・レンダラー・コンバーター | mingwX64, macosX64, macosArm64, js, jvm |
-| `:cli` | ネイティブ CLI バイナリ | mingwX64, macosX64, macosArm64 |
+| `:core` | AST・パーサー・レンダラー・コンバーター | mingwX64, macosArm64, js, jvm |
+| `:cli` | ネイティブ CLI バイナリ | mingwX64, macosArm64 |
 | `:js-app` | JS エントリポイント（Node.js / Web / Chrome 拡張） | js |
 | `:desktop-app` | Compose Multiplatform デスクトップアプリ | jvm |
 

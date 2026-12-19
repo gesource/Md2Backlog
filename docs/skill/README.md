@@ -11,7 +11,7 @@ Claude Code から `md2backlog` コマンドを呼び出して、Markdown ↔ Ba
 
 ## 前提
 
-- macOS (Apple Silicon / Intel) または Windows
+- macOS (Apple Silicon) または Windows
 - JDK 17 以上
 - Claude Code がインストール済み
 

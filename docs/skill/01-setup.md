@@ -24,23 +24,15 @@ cd Md2Backlog
 
 ## 3. CLI バイナリをビルド
 
-自分のアーキテクチャに合わせてターゲットを選びます。
+自分の環境に合わせてターゲットを選びます。macOS は Apple Silicon のみ対応しています。
 
 ### macOS Apple Silicon (M1/M2/M3/M4)
 
 ```bash
-./gradlew :cli:linkReleaseExecutableMacosArm64
+./gradlew :cli:renameReleaseExecutableMacosArm64
 ```
 
-成果物: `cli/build/bin/macosArm64/releaseExecutable/md2backlog.kexe`
-
-### macOS Intel
-
-```bash
-./gradlew :cli:linkReleaseExecutableMacosX64
-```
-
-成果物: `cli/build/bin/macosX64/releaseExecutable/md2backlog.kexe`
+成果物: `cli/build/bin/macosArm64/releaseExecutable/md2backlog`
 
 ### Windows
 
@@ -50,20 +42,16 @@ cd Md2Backlog
 
 成果物: `cli\build\bin\mingwX64\releaseExecutable\md2backlog.exe`
 
-> **アーキテクチャ確認方法 (macOS)**: `uname -m`
-> - `arm64` → Apple Silicon (`MacosArm64`)
-> - `x86_64` → Intel (`MacosX64`)
-
 ## 4. ~/bin/ に配置する
 
-### macOS / Linux
+### macOS
 
 ```bash
 # ~/bin が存在しない場合は作成
 mkdir -p ~/bin
 
-# ビルド成果物をコピー (拡張子 .kexe を外して md2backlog にリネーム)
-cp cli/build/bin/macosArm64/releaseExecutable/md2backlog.kexe ~/bin/md2backlog
+# ビルド成果物をコピー
+cp cli/build/bin/macosArm64/releaseExecutable/md2backlog ~/bin/md2backlog
 
 # 実行権限を付与
 chmod +x ~/bin/md2backlog
@@ -131,11 +119,22 @@ md2backlog --to-markdown sample.backlog
 
 リポジトリを更新したら、以下を再実行するだけです。
 
+### macOS
+
 ```bash
 cd Md2Backlog
 git pull
-./gradlew :cli:linkReleaseExecutableMacosArm64
-cp cli/build/bin/macosArm64/releaseExecutable/md2backlog.kexe ~/bin/md2backlog
+./gradlew :cli:renameReleaseExecutableMacosArm64
+cp cli/build/bin/macosArm64/releaseExecutable/md2backlog ~/bin/md2backlog
+```
+
+### Windows (PowerShell)
+
+```powershell
+cd Md2Backlog
+git pull
+.\gradlew :cli:linkReleaseExecutableMingwX64
+Copy-Item "cli\build\bin\mingwX64\releaseExecutable\md2backlog.exe" "$HOME\bin\md2backlog.exe"
 ```
 
 ## トラブルシューティング
@@ -146,7 +145,7 @@ PATH が通っていません。`echo $PATH` に `~/bin` (または絶対パス)
 
 ### `cannot execute binary file`
 
-アーキテクチャが合っていません。`uname -m` の結果に合わせて再ビルドします。
+アーキテクチャが合っていません。macOS では `uname -m` の結果が `arm64` (Apple Silicon) であることを確認してください。Intel Mac (`x86_64`) には対応していません。
 
 ### 「開発元を確認できないため開けません」(macOS)
 

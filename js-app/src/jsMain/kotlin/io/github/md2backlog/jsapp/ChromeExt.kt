@@ -13,29 +13,7 @@ import io.github.md2backlog.converter.MarkdownToBacklogConverter
  * コンテントスクリプトでは使用できない。background.js でコマンドを受け取り、
  * chrome.tabs.sendMessage でこのスクリプトに転送する構成が必要。
  *
- * Chrome 拡張の manifest.json 例:
- * {
- *   "manifest_version": 3,
- *   "name": "Md2Backlog",
- *   "version": "1.0",
- *   "background": {
- *     "service_worker": "background.js"
- *   },
- *   "content_scripts": [{
- *     "matches": ["<all_urls>"],
- *     "js": ["md2backlog-ext.js"]
- *   }],
- *   "permissions": ["clipboardWrite"],
- *   "commands": {
- *     "convert-to-backlog": { "suggested_key": { "default": "Ctrl+Shift+B" }, "description": "Convert selection to Backlog" },
- *     "convert-to-markdown": { "suggested_key": { "default": "Ctrl+Shift+M" }, "description": "Convert selection to Markdown" }
- *   }
- * }
- *
- * background.js 例:
- * chrome.commands.onCommand.addListener((command, tab) => {
- *   chrome.tabs.sendMessage(tab.id, { command });
- * });
+ * manifest.json と background.js の例は README の「Chrome 拡張」を参照。
  */
 @Suppress("unused")
 fun setupChromeExtension() {

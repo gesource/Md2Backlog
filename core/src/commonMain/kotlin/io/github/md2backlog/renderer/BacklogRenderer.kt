@@ -64,7 +64,8 @@ class BacklogRenderer {
     private fun renderListItem(item: Node.ListItem, prefix: String, level: Int): String =
         item.children.joinToString("\n") { child ->
             when (child) {
-                is Node.Paragraph -> prefix + renderInlineChildren(child.children)
+                // 項目の途中で改行するとリストが途切れるため、ソフト改行は空白にする
+                is Node.Paragraph -> prefix + renderInlineChildren(child.children, softBreak = " ")
                 is Node.BulletList -> renderBulletList(child, level + 1)
                 is Node.OrderedList -> renderOrderedList(child, level + 1)
                 is Node.CodeBlock -> renderCodeBlock(child)
@@ -95,8 +96,8 @@ class BacklogRenderer {
     // Inline rendering
     // ------------------------------------------------------------------
 
-    private fun renderInlineChildren(nodes: List<Node>): String =
-        mergeAdjacentText(nodes).joinToString("") { renderInline(it) }
+    private fun renderInlineChildren(nodes: List<Node>, softBreak: String = "\n"): String =
+        mergeAdjacentText(nodes).joinToString("") { renderInline(it, softBreak) }
 
     /**
      * 隣接する Text ノードを 1 つに結合する。
@@ -123,19 +124,21 @@ class BacklogRenderer {
         return result
     }
 
-    private fun renderInline(node: Node): String = when (node) {
+    private fun renderInline(node: Node, softBreak: String = "\n"): String = when (node) {
         is Node.Text -> escapeInline(node.value)
-        is Node.Bold -> "''${renderInlineChildren(node.children)}''"
-        is Node.Italic -> "'''${renderInlineChildren(node.children)}'''"
-        is Node.Strikethrough -> "%%${renderInlineChildren(node.children)}%%"
+        is Node.Bold -> "''${renderInlineChildren(node.children, softBreak)}''"
+        is Node.Italic -> "'''${renderInlineChildren(node.children, softBreak)}'''"
+        is Node.Strikethrough -> "%%${renderInlineChildren(node.children, softBreak)}%%"
         is Node.InlineCode -> "{code}${node.code}{/code}"
         is Node.Link -> {
-            val text = renderInlineChildren(node.children)
+            // [[...]] は 1 行に収める必要があるため、ソフト改行は空白にする
+            val text = renderInlineChildren(node.children, softBreak = " ")
             // リンクテキストと URL が同じ場合は [[url]] 形式で出力（二重 URL を避ける）
             if (text == node.href) "[[${node.href}]]" else "[[$text:${node.href}]]"
         }
         is Node.Image -> "[[${node.alt}:${node.src}]]"
         is Node.LineBreak -> "\n"
+        is Node.SoftBreak -> softBreak
         else -> ""
     }
 

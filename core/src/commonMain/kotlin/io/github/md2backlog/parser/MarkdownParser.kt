@@ -28,7 +28,7 @@ private class AstConverter(private val src: String) {
         node.children.mapNotNull { convertBlock(it) }
 
     private fun convertInlineChildren(node: ASTNode): List<Node> =
-        node.children.mapNotNull { convertInline(it) }
+        convertInlineNodes(node.children)
 
     // ------------------------------------------------------------------
     // Block conversion
@@ -62,13 +62,13 @@ private class AstConverter(private val src: String) {
             // ATX_CONTENT may include a leading whitespace token – skip it
             contentNode.children
                 .dropWhile { it.type == MarkdownTokenTypes.WHITE_SPACE }
-                .mapNotNull { convertInline(it) }
+                .let { convertInlineNodes(it) }
         } else {
             // fallback: skip ATX_HEADER tokens, then skip whitespace
             node.children
                 .filter { it.type != MarkdownTokenTypes.ATX_HEADER && it.type != MarkdownTokenTypes.EOL }
                 .dropWhile { it.type == MarkdownTokenTypes.WHITE_SPACE }
-                .mapNotNull { convertInline(it) }
+                .let { convertInlineNodes(it) }
         }
         return Node.Heading(level, children)
     }
@@ -84,7 +84,7 @@ private class AstConverter(private val src: String) {
                     it.type != MarkdownTokenTypes.SETEXT_2 &&
                     it.type != MarkdownTokenTypes.EOL
                 }
-                .mapNotNull { convertInline(it) }
+                .let { convertInlineNodes(it) }
         }
         return Node.Heading(level, children)
     }
@@ -164,6 +164,27 @@ private class AstConverter(private val src: String) {
     // Inline conversion
     // ------------------------------------------------------------------
 
+    /**
+     * 兄弟関係にあるインライントークンをまとめて変換する。
+     *
+     * 改行（EOL）は前後の空白（行末の空白・次行のインデント・CR）を除いて SoftBreak にする。
+     * 強制改行の直後の EOL は、LineBreak と二重にならないよう無視する。
+     */
+    private fun convertInlineNodes(nodes: List<ASTNode>): List<Node> {
+        val tokens = nodes.filter { it.type != MarkdownTokenTypes.BLOCK_QUOTE }
+        return tokens.mapIndexedNotNull { i, node ->
+            val prev = tokens.getOrNull(i - 1)?.type
+            val next = tokens.getOrNull(i + 1)?.type
+            when {
+                node.type == MarkdownTokenTypes.WHITE_SPACE &&
+                    (prev == MarkdownTokenTypes.EOL || next == MarkdownTokenTypes.EOL) -> null
+                node.type == MarkdownTokenTypes.EOL ->
+                    if (prev == MarkdownTokenTypes.HARD_LINE_BREAK) null else Node.SoftBreak
+                else -> convertInline(node)
+            }
+        }
+    }
+
     private fun convertInline(node: ASTNode): Node? = when (node.type) {
         MarkdownElementTypes.STRONG -> convertStrong(node)
         MarkdownElementTypes.EMPH -> convertEmph(node)
@@ -171,8 +192,6 @@ private class AstConverter(private val src: String) {
         MarkdownElementTypes.CODE_SPAN -> convertCodeSpan(node)
         MarkdownElementTypes.INLINE_LINK -> convertInlineLink(node)
         MarkdownElementTypes.IMAGE -> convertImage(node)
-        MarkdownTokenTypes.BLOCK_QUOTE -> null
-        MarkdownTokenTypes.EOL -> null
         MarkdownTokenTypes.HARD_LINE_BREAK -> Node.LineBreak
         else -> {
             val text = node.getTextInNode(src).toString()
@@ -188,7 +207,7 @@ private class AstConverter(private val src: String) {
         val content = node.children
             .dropWhile { it.type == MarkdownTokenTypes.EMPH }
             .dropLastWhile { it.type == MarkdownTokenTypes.EMPH }
-            .mapNotNull { convertInline(it) }
+            .let { convertInlineNodes(it) }
         return Node.Bold(content)
     }
 
@@ -197,7 +216,7 @@ private class AstConverter(private val src: String) {
         val content = node.children
             .dropWhile { it.type == MarkdownTokenTypes.EMPH }
             .dropLastWhile { it.type == MarkdownTokenTypes.EMPH }
-            .mapNotNull { convertInline(it) }
+            .let { convertInlineNodes(it) }
         return Node.Italic(content)
     }
 
@@ -206,7 +225,7 @@ private class AstConverter(private val src: String) {
         val content = node.children
             .dropWhile { it.type == GFMTokenTypes.TILDE }
             .dropLastWhile { it.type == GFMTokenTypes.TILDE }
-            .mapNotNull { convertInline(it) }
+            .let { convertInlineNodes(it) }
         return Node.Strikethrough(content)
     }
 
@@ -230,7 +249,7 @@ private class AstConverter(private val src: String) {
         val children = if (linkTextNode != null) {
             linkTextNode.children
                 .filter { it.type != MarkdownTokenTypes.LBRACKET && it.type != MarkdownTokenTypes.RBRACKET }
-                .mapNotNull { convertInline(it) }
+                .let { convertInlineNodes(it) }
         } else emptyList()
 
         return Node.Link(href, title, children)

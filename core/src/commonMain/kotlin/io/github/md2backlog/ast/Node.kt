@@ -75,4 +75,7 @@ sealed class Node {
 
     /** 強制改行 */
     data object LineBreak : Node()
+
+    /** ソフト改行（段落内の単なる改行） */
+    data object SoftBreak : Node()
 }

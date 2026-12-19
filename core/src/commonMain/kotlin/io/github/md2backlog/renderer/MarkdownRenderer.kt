@@ -79,7 +79,7 @@ class MarkdownRenderer {
         is Node.InlineCode -> "`${node.code}`"
         is Node.Link -> "[${renderInlineChildren(node.children)}](${node.href})"
         is Node.Image -> "![${node.alt}](${node.src})"
-        is Node.LineBreak -> "\n"
+        is Node.LineBreak, is Node.SoftBreak -> "\n"
         else -> ""
     }
 

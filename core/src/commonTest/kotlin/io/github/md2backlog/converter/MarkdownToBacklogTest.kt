@@ -211,13 +211,52 @@ class MarkdownToBacklogTest {
     @Test
     fun `multiline blockquote without blank lines does not include gt markers`() {
         val md = "> line 1\n> line 2\n> line 3"
-        val expected = "{quote}\nline 1 line 2 line 3\n{/quote}"
+        val expected = "{quote}\nline 1\nline 2\nline 3\n{/quote}"
         assertEquals(expected, convert(md).trim())
     }
 
     @Test
     fun `horizontal rule is removed in Backlog output`() {
         assertEquals("", convert("---").trim())
+    }
+
+    // -------------------------------------------------------------------------
+    // 改行
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `soft line break in paragraph is kept`() {
+        assertEquals("line1\nline2", convert("line1\nline2").trim())
+    }
+
+    @Test
+    fun `soft line break drops surrounding whitespace`() {
+        assertEquals("a\nb\nc", convert("a \n  b\r\nc").trim())
+    }
+
+    @Test
+    fun `hard line break is not doubled`() {
+        assertEquals("a\nb\nc", convert("a  \nb\\\nc").trim())
+    }
+
+    @Test
+    fun `soft line break in blockquote is kept`() {
+        assertEquals("{quote}\na\nb\n{/quote}", convert("> a\n> b").trim())
+    }
+
+    @Test
+    fun `soft line break inside bold is kept`() {
+        assertEquals("''a\nb''", convert("**a\nb**").trim())
+    }
+
+    @Test
+    fun `soft line break in list item becomes space`() {
+        assertEquals("- a ''b c''\n- d", convert("- a\n  **b\n  c**\n- d").trim())
+    }
+
+    @Test
+    fun `soft line break in link text becomes space`() {
+        assertEquals("[[a b:http://x.y]]", convert("[a\nb](http://x.y)").trim())
     }
 
     // -------------------------------------------------------------------------
